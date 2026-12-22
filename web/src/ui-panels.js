@@ -2,7 +2,10 @@
  * Studio UI panels, inspectors, modals, and command palette for God's Eye.
  */
 
+import { SPARKLE_SMASH_DEFAULTS, SPARKLE_SMASH_PRESETS } from './models/sparkle-smash.js';
+
 const GEOMETRY_OPTIONS = [
+  'sparkleSmash', 'capsule', 'arch', 'latheVase', 'massingBlock', 'plane',
   'sentinel', 'gyro', 'monolith', 'beacon', 'pedestal',
   'torusKnot', 'octahedron', 'icosahedron', 'dodecahedron',
   'sphere', 'box', 'cylinder', 'torus', 'cone',
@@ -321,10 +324,84 @@ export function renderRightRail(container, state, activeTab, handlers) {
       return;
     }
     const agent = obj.agentId ? state.agents[obj.agentId] : null;
+    const isTruck = obj.geometry === 'sparkleSmash';
+    const sp = isTruck ? { ...SPARKLE_SMASH_DEFAULTS, ...(obj.metadata?.params || {}) } : null;
+    const truckSectionHtml = isTruck
+      ? `
+      <div class="inspector-group">
+        <div class="inspector-head">
+          <span class="inspector-title">Sparkle Smash Live Customizer</span>
+          <span class="mono-tag">LIVE</span>
+        </div>
+        <span class="field-label">Paint Presets</span>
+        <div class="theme-grid">
+          ${Object.entries(SPARKLE_SMASH_PRESETS)
+            .map(
+              ([pid, preset]) => `
+            <button class="theme-swatch ${sp.paintPreset === pid ? 'active' : ''}" type="button" data-truck-preset="${pid}">
+              <span class="swatch-dot" style="background:linear-gradient(135deg,${preset.frontColor},${preset.midColor},${preset.rearColor})"></span>
+              <span>${escapeHtml(preset.label.split(' ')[0])}</span>
+            </button>`,
+            )
+            .join('')}
+        </div>
+        ${makeRangeRow('Jump Pitch (°)', sp.jumpPitch, -20, 35, 1, 'sp:jumpPitch')}
+        ${makeRangeRow('Wheel Scale', sp.wheelScale, 0.7, 1.38, 0.02, 'sp:wheelScale')}
+        ${makeRangeRow('Suspension Lift', sp.bodyLift, -0.25, 0.55, 0.02, 'sp:bodyLift')}
+        ${makeRangeRow('Horn Scale', sp.hornScale, 0.4, 1.85, 0.05, 'sp:hornScale')}
+        ${makeRangeRow('Wheel Spin', sp.wheelSpin, -2.5, 3.0, 0.05, 'sp:wheelSpin')}
+        ${makeRangeRow('Suspension Bounce', sp.suspensionBounce, 0, 2.0, 0.05, 'sp:suspensionBounce')}
+        ${makeRangeRow('Horn Glow', sp.hornGlow, 0, 2.0, 0.05, 'sp:hornGlow')}
+        ${makeRangeRow('Body Clearcoat', sp.clearcoat, 0, 1, 0.04, 'sp:clearcoat')}
+      </div>
+      <div class="inspector-group">
+        <span class="inspector-title">Livery &amp; Part Colors</span>
+        <div class="theme-grid">
+          ${[
+            ['frontColor', 'Front Pink'],
+            ['midColor', 'Mid Purple'],
+            ['rearColor', 'Rear Blue'],
+            ['snoutColor', 'Snout'],
+            ['maneColorA', 'Mane Start'],
+            ['maneColorB', 'Mane End'],
+            ['tailColor', 'Tail'],
+            ['hornColor', 'Horn'],
+            ['rimRingColor', 'Rim Ring'],
+            ['shockColor', 'Shocks'],
+          ]
+            .map(
+              ([k, lbl]) => `
+            <label class="field" style="gap:3px;cursor:pointer">
+              <span class="field-label" style="font-size:10.5px">${lbl}</span>
+              <input class="color-input" type="color" value="${escapeHtml(sp[k])}" data-sp-color="${k}" style="width:100%;height:24px" />
+            </label>`,
+            )
+            .join('')}
+        </div>
+      </div>
+      <div class="inspector-group">
+        <span class="inspector-title">Truck Parts</span>
+        ${[
+          ['headlights', 'Glowing Headlights'],
+          ['showMane', 'Flowing Mane'],
+          ['showTail', 'Curly Unicorn Tail'],
+          ['showExhaust', 'Chrome Exhaust Pipes'],
+          ['showDecals', 'Sparkle SMASH Decals'],
+        ]
+          .map(
+            ([k, lbl]) => `
+          <div class="toggle-row">
+            <span class="field-label">${lbl}</span>
+            <button class="switch ${sp[k] ? 'on' : ''}" type="button" data-sp-toggle="${k}" aria-label="Toggle ${lbl}"></button>
+          </div>`,
+          )
+          .join('')}
+      </div>`
+      : '';
     container.innerHTML = `
       <div class="inspector-group">
         <div class="inspector-head">
-          <span class="inspector-title">${agent ? 'Agent 3D Avatar' : '3D Object'}</span>
+          <span class="inspector-title">${agent ? 'Agent 3D Avatar' : isTruck ? 'Custom 3D Vehicle' : '3D Object'}</span>
           <span class="mono-tag">${escapeHtml(obj.id)}</span>
         </div>
         <div class="field">
@@ -358,6 +435,7 @@ export function renderRightRail(container, state, activeTab, handlers) {
             : ''
         }
       </div>
+      ${truckSectionHtml}
       <div class="inspector-group">
         <span class="inspector-title">Transform</span>
         ${makeVec3Row('Position', obj.position, 'obj:position')}
@@ -365,7 +443,14 @@ export function renderRightRail(container, state, activeTab, handlers) {
         ${makeVec3Row('Scale', obj.scale, 'obj:scale')}
       </div>
       <div class="inspector-group">
-        <span class="inspector-title">Material &amp; Surface</span>
+        <span class="inspector-title">Material &amp; PBR Library</span>
+        <div class="chip-strip">
+          ${Object.entries(state.materialPresets || {})
+            .map(
+              ([mpId, mp]) => `<button class="mini-chip ${obj.materialPreset === mpId ? 'active' : ''}" type="button" data-mat-preset="${escapeHtml(mpId)}">${escapeHtml(mp.label.split(' ')[0])}</button>`,
+            )
+            .join('')}
+        </div>
         <div class="field">
           <span class="field-label">Base Color</span>
           <div class="color-row">
@@ -384,12 +469,43 @@ export function renderRightRail(container, state, activeTab, handlers) {
           <button class="switch ${obj.wireframe ? 'on' : ''}" type="button" id="toggle-wireframe" aria-label="Toggle wireframe"></button>
         </div>
       </div>
+      ${
+        !agent && obj.id !== 'stage-plinth'
+          ? (() => {
+              const m = obj.modifiers || {};
+              return `
+      <div class="inspector-group">
+        <span class="inspector-title">Modifiers (Non-Destructive)</span>
+        <div class="chip-strip">
+          <button class="mini-chip ${m.mirrorX ? 'active' : ''}" type="button" data-mod-toggle="mirrorX">Mirror X</button>
+          <button class="mini-chip ${m.mirrorY ? 'active' : ''}" type="button" data-mod-toggle="mirrorY">Mirror Y</button>
+          <button class="mini-chip ${m.mirrorZ ? 'active' : ''}" type="button" data-mod-toggle="mirrorZ">Mirror Z</button>
+          <button class="mini-chip ${m.wireframeCage ? 'active' : ''}" type="button" data-mod-toggle="wireframeCage">Wire Cage</button>
+          <button class="mini-chip ${m.flatShading ? 'active' : ''}" type="button" data-mod-toggle="flatShading">Flat Normals</button>
+        </div>
+        <div class="field">
+          <span class="field-label">Array Mode</span>
+          <select class="select-input" id="mod-array-mode">
+            ${['none', 'linear', 'radial'].map((mode) => `<option value="${mode}" ${(m.arrayMode || 'none') === mode ? 'selected' : ''}>${mode}</option>`).join('')}
+          </select>
+        </div>
+        ${makeRangeRow('Array Count', m.arrayCount || 1, 1, 12, 1, 'mod:arrayCount')}
+        ${makeRangeRow('Array Spacing', m.arrayRadius || 1.8, 0.5, 6, 0.1, 'mod:arrayRadius')}
+        ${makeRangeRow('Displace Noise', m.displaceAmp || 0, 0, 0.5, 0.02, 'mod:displaceAmp')}
+        ${makeRangeRow('Twist Deform', m.twistAngle || 0, -3.1, 3.1, 0.08, 'mod:twistAngle')}
+      </div>`;
+            })()
+          : ''
+      }
       <div class="inspector-group">
         <div class="btn-pair">
           <button class="rail-action-btn" type="button" id="btn-focus-node">Focus</button>
-          <button class="rail-action-btn" type="button" id="btn-clone-node">Duplicate</button>
+          <button class="rail-action-btn" type="button" id="btn-ground-node">Snap Ground</button>
         </div>
-        <button class="danger-btn" type="button" id="btn-delete-node" style="width:100%">Delete Object</button>
+        <div class="btn-pair">
+          <button class="rail-action-btn" type="button" id="btn-clone-node">Duplicate</button>
+          <button class="danger-btn" type="button" id="btn-delete-node">Delete</button>
+        </div>
       </div>
     `;
 
@@ -425,8 +541,70 @@ export function renderRightRail(container, state, activeTab, handlers) {
       handlers.onUpdateObject(obj.id, { wireframe: !obj.wireframe });
     });
     container.querySelector('#btn-focus-node')?.addEventListener('click', () => handlers.onFocus(obj.id, 'object'));
+    container.querySelector('#btn-ground-node')?.addEventListener('click', () => handlers.onGroundObject(obj.id));
     container.querySelector('#btn-clone-node')?.addEventListener('click', () => handlers.onCloneObject(obj));
     container.querySelector('#btn-delete-node')?.addEventListener('click', () => handlers.onDeleteObject(obj.id));
+
+    container.querySelectorAll('[data-mat-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => handlers.onUpdateObject(obj.id, { materialPreset: btn.dataset.matPreset }));
+    });
+    const curMods = obj.modifiers || {};
+    container.querySelectorAll('[data-mod-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.modToggle;
+        handlers.onUpdateObject(obj.id, { modifiers: { ...curMods, [key]: !curMods[key] } });
+      });
+    });
+    container.querySelector('#mod-array-mode')?.addEventListener('change', (e) => {
+      handlers.onUpdateObject(obj.id, { modifiers: { ...curMods, arrayMode: e.target.value } });
+    });
+    container.querySelectorAll('[data-range^="mod:"]').forEach((input) => {
+      const key = input.dataset.range.slice(4);
+      input.addEventListener('input', () => {
+        const lbl = container.querySelector(`[data-val-for="${input.dataset.range}"]`);
+        if (lbl) lbl.textContent = Number(input.value).toFixed(2);
+      });
+      input.addEventListener('change', () => {
+        handlers.onUpdateObject(obj.id, { modifiers: { ...curMods, [key]: Number(input.value) } });
+      });
+    });
+
+    if (isTruck && sp) {
+      const updateTruckParams = (patch) => {
+        handlers.onUpdateObject(obj.id, {
+          metadata: { ...(obj.metadata || {}), params: { ...sp, ...patch } },
+        });
+      };
+      container.querySelectorAll('[data-truck-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = SPARKLE_SMASH_PRESETS[btn.dataset.truckPreset];
+          if (!preset) return;
+          const { label: _l, ...colors } = preset;
+          updateTruckParams({ ...colors, paintPreset: btn.dataset.truckPreset });
+        });
+      });
+      container.querySelectorAll('[data-sp-color]').forEach((input) => {
+        input.addEventListener('change', () => {
+          updateTruckParams({ [input.dataset.spColor]: input.value, paintPreset: 'custom' });
+        });
+      });
+      container.querySelectorAll('[data-range^="sp:"]').forEach((input) => {
+        const key = input.dataset.range.slice(3);
+        input.addEventListener('input', () => {
+          const lbl = container.querySelector(`[data-val-for="${input.dataset.range}"]`);
+          if (lbl) lbl.textContent = Number(input.value).toFixed(2);
+        });
+        input.addEventListener('change', () => {
+          updateTruckParams({ [key]: Number(input.value) });
+        });
+      });
+      container.querySelectorAll('[data-sp-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.spToggle;
+          updateTruckParams({ [key]: !sp[key] });
+        });
+      });
+    }
 
     if (agent) {
       container.querySelector('#agent-status-select')?.addEventListener('change', (e) => {
@@ -445,7 +623,67 @@ export function renderRightRail(container, state, activeTab, handlers) {
     const env = state.environment || {};
     const themes = state.themes || [];
     const presets = state.presets || [];
+    const renderModes = state.renderModes || [
+      { id: 'lit', label: 'Lit' },
+      { id: 'clay', label: 'Clay' },
+      { id: 'wireframe', label: 'Wire' },
+      { id: 'normals', label: 'Normals' },
+      { id: 'bounds', label: 'Bounds' },
+    ];
+    const analytics = handlers.getAnalytics?.() || { triangles: 0, footprintArea: 0, volume: 0, maxHeight: 0, budgetStatus: 'Lightweight', sun: { elevationDeg: 58, azimuthDeg: 185 } };
+    const variants = state.variants || [];
     container.innerHTML = `
+      <div class="inspector-group">
+        <span class="inspector-title">Shading / Diagnostic Mode</span>
+        <div class="chip-strip">
+          ${renderModes
+            .map(
+              (rm) => `<button class="mini-chip ${(env.renderMode || 'lit') === rm.id ? 'active' : ''}" type="button" data-render-mode="${escapeHtml(rm.id)}">${escapeHtml(rm.label)}</button>`,
+            )
+            .join('')}
+        </div>
+      </div>
+      <div class="inspector-group">
+        <span class="inspector-title">Forma Solar &amp; Site Analysis</span>
+        ${makeRangeRow('Time of Day (h)', env.timeOfDay ?? 13.5, 5, 20, 0.25, 'env:timeOfDay')}
+        <div class="toggle-row">
+          <span class="field-label">Show Solar Path Arc</span>
+          <button class="switch ${env.showSunArc ? 'on' : ''}" type="button" data-env-toggle="showSunArc" data-env-val="${env.showSunArc ? '1' : '0'}"></button>
+        </div>
+        <div class="field">
+          <span class="field-label">Site Massing Context</span>
+          <select class="select-input" id="site-context-select">
+            ${[
+              ['studio', 'Studio Plinth'],
+              ['urban', 'Urban Massing Blocks'],
+              ['compass', 'Drafting Compass'],
+            ]
+              .map(([v, lbl]) => `<option value="${v}" ${(env.siteContext || 'studio') === v ? 'selected' : ''}>${lbl}</option>`)
+              .join('')}
+          </select>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-tile"><small>Triangles</small><strong>${analytics.triangles.toLocaleString()}</strong></div>
+          <div class="metric-tile"><small>AI Budget</small><strong>${escapeHtml(analytics.budgetStatus)}</strong></div>
+          <div class="metric-tile"><small>Footprint</small><strong>${analytics.footprintArea} m²</strong></div>
+          <div class="metric-tile"><small>Sun Elev</small><strong>${analytics.sun?.elevationDeg ?? 58}°</strong></div>
+        </div>
+      </div>
+      <div class="inspector-group">
+        <span class="inspector-title">Design Variants (Proposals)</span>
+        <div class="chip-strip">
+          <button class="mini-chip" type="button" id="btn-save-var-a">Save A</button>
+          <button class="mini-chip" type="button" id="btn-save-var-b">Save B</button>
+          <button class="mini-chip" type="button" id="btn-save-var-c">Save C</button>
+        </div>
+        ${
+          variants.length > 0
+            ? `<div class="chip-strip" style="margin-top:4px">${variants
+                .map((v) => `<button class="mini-chip active" type="button" data-load-variant="${escapeHtml(v.id)}">Load ${escapeHtml(v.label)}</button>`)
+                .join('')}</div>`
+            : `<span class="field-val">Save up to 3 layout proposals to compare live.</span>`
+        }
+      </div>
       <div class="inspector-group">
         <span class="inspector-title">Studio Theme</span>
         <div class="theme-grid">
@@ -473,7 +711,7 @@ export function renderRightRail(container, state, activeTab, handlers) {
           .join('')}
       </div>
       <div class="inspector-group">
-        <span class="inspector-title">Environment &amp; Lighting</span>
+        <span class="inspector-title">Lighting &amp; Floor</span>
         <div class="field">
           <span class="field-label">Floor Style</span>
           <select class="select-input" id="floor-style-select">
@@ -482,7 +720,6 @@ export function renderRightRail(container, state, activeTab, handlers) {
         </div>
         ${makeRangeRow('Exposure', env.exposure, 0.5, 1.8, 0.04, 'env:exposure')}
         ${makeRangeRow('Key Light', env.keyLightIntensity, 0, 4, 0.05, 'env:keyLightIntensity')}
-        ${makeRangeRow('Key Angle (°)', env.keyLightAngle, 0, 360, 2, 'env:keyLightAngle')}
         ${makeRangeRow('Rim Light', env.rimLightIntensity, 0, 3, 0.05, 'env:rimLightIntensity')}
         ${makeRangeRow('Ambient', env.ambientIntensity, 0, 2, 0.05, 'env:ambientIntensity')}
         ${makeRangeRow('Fog Density', env.fogDensity, 0, 0.08, 0.002, 'env:fogDensity')}
@@ -514,6 +751,18 @@ export function renderRightRail(container, state, activeTab, handlers) {
       </div>
     `;
 
+    container.querySelectorAll('[data-render-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => handlers.onUpdateEnv({ renderMode: btn.dataset.renderMode }));
+    });
+    container.querySelector('#site-context-select')?.addEventListener('change', (e) => {
+      handlers.onUpdateEnv({ siteContext: e.target.value });
+    });
+    container.querySelector('#btn-save-var-a')?.addEventListener('click', () => handlers.onSaveVariant('A'));
+    container.querySelector('#btn-save-var-b')?.addEventListener('click', () => handlers.onSaveVariant('B'));
+    container.querySelector('#btn-save-var-c')?.addEventListener('click', () => handlers.onSaveVariant('C'));
+    container.querySelectorAll('[data-load-variant]').forEach((btn) => {
+      btn.addEventListener('click', () => handlers.onLoadVariant(btn.dataset.loadVariant));
+    });
     container.querySelectorAll('[data-set-theme]').forEach((btn) => {
       btn.addEventListener('click', () => handlers.onTheme(btn.dataset.setTheme));
     });
@@ -540,6 +789,130 @@ export function renderRightRail(container, state, activeTab, handlers) {
     });
     container.querySelector('#toggle-sound')?.addEventListener('click', () => handlers.onToggleSound());
     container.querySelector('#btn-reset-scene')?.addEventListener('click', () => handlers.onReset());
+    return;
+  }
+
+  if (activeTab === 'qa') {
+    const cfg = state.inspector || { strictness: 4, autoFix: true, referenceImage: null, lastReport: null };
+    const meta = state.inspectorStrictnessMeta || {
+      level: cfg.strictness ?? 4,
+      tier: 'Balanced',
+      passThreshold: 65,
+      toleranceNote: 'Default pragmatic QA.',
+      warningLevel: 'none',
+      usageWarning: null,
+      estimatedTokens: 'Moderate (~1k–2k tok/pass)',
+    };
+    const report = cfg.lastReport;
+    container.innerHTML = `
+      <div class="inspector-group">
+        <div class="inspector-head">
+          <span class="inspector-title">Permanent QA Inspector</span>
+          <span class="mono-tag">${escapeHtml(meta.tier.toUpperCase())}</span>
+        </div>
+        <div class="field-val" style="line-height:1.4">
+          Inspects 3D models visually, auto-fixes small glitches, compares vs reference images when provided, and passes good-enough models cleanly.
+        </div>
+      </div>
+      <div class="inspector-group">
+        <div class="field">
+          <div class="field-row">
+            <span class="field-label">Strictness Meter</span>
+            <span class="field-val" id="qa-strict-val">${meta.level}/10 · Pass ≥ ${meta.passThreshold}</span>
+          </div>
+          <input type="range" min="1" max="10" step="1" value="${meta.level}" id="qa-strictness-slider" />
+          <div class="field-val">${escapeHtml(meta.estimatedTokens)}</div>
+        </div>
+        <div class="qa-banner ${meta.warningLevel === 'critical' ? 'critical' : meta.warningLevel === 'warn' ? 'warn' : ''}">
+          ${
+            meta.usageWarning
+              ? `<strong>${meta.warningLevel === 'critical' ? '⚠ Token Warning:' : '⚠ Higher Usage:'}</strong> ${escapeHtml(meta.usageWarning)}`
+              : `${escapeHtml(meta.toleranceNote)}`
+          }
+        </div>
+        <div class="toggle-row">
+          <span class="field-label">Auto-Fix Small 3D Glitches</span>
+          <button class="switch ${cfg.autoFix !== false ? 'on' : ''}" type="button" id="qa-autofix-toggle"></button>
+        </div>
+        <div class="field">
+          <span class="field-label">Reference Image Note (optional)</span>
+          <input class="text-input" id="qa-ref-input" type="text" placeholder="Leave blank for general pass check" value="${escapeHtml(cfg.referenceImage || '')}" />
+        </div>
+        <div class="btn-pair">
+          <button class="primary-btn sm" type="button" id="qa-run-selected" style="justify-content:center">Inspect Selected</button>
+          <button class="rail-action-btn" type="button" id="qa-run-scene">Inspect All</button>
+        </div>
+      </div>
+      ${
+        report
+          ? `
+      <div class="inspector-group">
+        <span class="inspector-title">Latest QA Verdict</span>
+        <div class="qa-verdict ${report.verdict === 'PASS' ? 'pass' : 'fail'}">
+          <div class="field-row">
+            <strong>${report.verdict === 'PASS' ? '✓ PASS' : '⚠ NEEDS FIX'}</strong>
+            <span class="mono-tag">${report.score}/100</span>
+          </div>
+          <div style="font-size:11.5px;line-height:1.4;color:var(--text-secondary)">${escapeHtml(report.summary)}</div>
+        </div>
+        ${
+          report.autoFixesApplied?.length
+            ? `<div class="section-label">Auto-Fixes Applied (${report.autoFixesApplied.length})</div>
+               ${report.autoFixesApplied.map((f) => `<div class="field-val" style="line-height:1.35">• ${escapeHtml(f.issue)}: ${escapeHtml(f.fix)}</div>`).join('')}`
+            : ''
+        }
+        ${
+          report.flawsForMainAgent?.length
+            ? `<div class="section-label">Flaws for Main Agent (${report.flawsForMainAgent.length})</div>
+               ${report.flawsForMainAgent.map((f) => `<div class="field-val" style="color:var(--text);line-height:1.35">• [${escapeHtml(f.severity)}] ${escapeHtml(f.message)}</div>`).join('')}`
+            : ''
+        }
+        ${
+          report.referenceChecklist?.length
+            ? `<div class="section-label">Reference Check</div>
+               ${report.referenceChecklist.map((c) => `<div class="field-val" style="line-height:1.35">☐ ${escapeHtml(c)}</div>`).join('')}`
+            : ''
+        }
+      </div>`
+          : `<div class="empty-note">Run <strong>Inspect Selected</strong> to check grounding, scale, materials, lighting, and lightweight AI budget.</div>`
+      }
+    `;
+
+    const slider = container.querySelector('#qa-strictness-slider');
+    slider?.addEventListener('input', () => {
+      const v = Number(slider.value);
+      const lbl = container.querySelector('#qa-strict-val');
+      if (lbl) lbl.textContent = `${v}/10`;
+    });
+    slider?.addEventListener('change', () => {
+      handlers.onInspectorConfig({ strictness: Number(slider.value) });
+    });
+    container.querySelector('#qa-autofix-toggle')?.addEventListener('click', () => {
+      handlers.onInspectorConfig({ autoFix: cfg.autoFix === false });
+    });
+    container.querySelector('#qa-ref-input')?.addEventListener('change', (e) => {
+      handlers.onInspectorConfig({ referenceImage: e.target.value.trim() || null });
+    });
+    container.querySelector('#qa-run-selected')?.addEventListener('click', () => {
+      const refVal = container.querySelector('#qa-ref-input')?.value?.trim() || null;
+      handlers.onRunInspector({
+        targetId: state.selection?.selectedKind === 'object' ? state.selection.selectedId : null,
+        strictness: cfg.strictness ?? 4,
+        autoFix: cfg.autoFix !== false,
+        hasReference: Boolean(refVal),
+        referenceNote: refVal,
+      });
+    });
+    container.querySelector('#qa-run-scene')?.addEventListener('click', () => {
+      const refVal = container.querySelector('#qa-ref-input')?.value?.trim() || null;
+      handlers.onRunInspector({
+        targetId: null,
+        strictness: cfg.strictness ?? 4,
+        autoFix: cfg.autoFix !== false,
+        hasReference: Boolean(refVal),
+        referenceNote: refVal,
+      });
+    });
     return;
   }
 

@@ -307,6 +307,32 @@ export function createGodsEyeServer(options = {}) {
         return sendJSON(res, 200, store.importScene(body, getAuthor(req, body)));
       }
 
+      if (pathname.startsWith('/api/objects/') && pathname.endsWith('/ground') && method === 'POST') {
+        const id = decodeURIComponent(pathname.slice('/api/objects/'.length, -'/ground'.length));
+        return sendJSON(res, 200, store.groundObject(id, getAuthor(req, null)));
+      }
+
+      if (pathname === '/api/inspector/config' && (method === 'GET' || method === 'PATCH' || method === 'POST')) {
+        if (method === 'GET') return sendJSON(res, 200, store.state.inspector || { strictness: 4, autoFix: true });
+        const body = await readBody(req);
+        return sendJSON(res, 200, store.updateInspectorConfig(body, getAuthor(req, body)));
+      }
+
+      if (pathname === '/api/inspector/run' && method === 'POST') {
+        const body = await readBody(req);
+        return sendJSON(res, 200, store.runInspector(body, getAuthor(req, body)));
+      }
+
+      if (pathname === '/api/variants/save' && method === 'POST') {
+        const body = await readBody(req);
+        return sendJSON(res, 200, store.saveVariant(body.label || 'Variant A', getAuthor(req, body)));
+      }
+
+      if (pathname === '/api/variants/load' && method === 'POST') {
+        const body = await readBody(req);
+        return sendJSON(res, 200, store.loadVariant(body.id || body.label, getAuthor(req, body)));
+      }
+
       if (pathname === '/api/scene/reset' && method === 'POST') {
         const body = await readBody(req);
         return sendJSON(res, 200, store.resetScene(getAuthor(req, body)));
@@ -397,6 +423,21 @@ export function createGodsEyeServer(options = {}) {
             break;
           case 'object:delete':
             ack(true, store.deleteObject(msg.id, author));
+            break;
+          case 'object:ground':
+            ack(true, store.groundObject(msg.id, author));
+            break;
+          case 'inspector:config':
+            ack(true, store.updateInspectorConfig(msg.patch || {}, author));
+            break;
+          case 'inspector:run':
+            ack(true, store.runInspector(msg.options || {}, author));
+            break;
+          case 'variant:save':
+            ack(true, store.saveVariant(msg.label || 'Variant A', author));
+            break;
+          case 'variant:load':
+            ack(true, store.loadVariant(msg.id, author));
             break;
           case 'ui:create':
             ack(true, store.createUIPanel(msg.payload || {}, author));

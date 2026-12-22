@@ -156,7 +156,43 @@ export const AGENT_DEFINITIONS = {
     homePosition: [3.3, 1.85, -0.35],
     capabilities: ['scene.read', 'scene.write', 'ui.edit', 'capture.view', 'history.diff'],
   },
+  inspector: {
+    id: 'inspector',
+    name: 'QA Inspector',
+    shortName: 'QA',
+    vendor: 'God\'s Eye',
+    color: '#F59E0B',
+    accent: '#FBBF24',
+    archetype: 'beacon',
+    role: 'Visual QA & Auto-Glitch Fixer',
+    status: 'idle',
+    statusDetail: 'Balanced strictness (4/10) — watching scene',
+    objectId: 'agent-inspector',
+    homePosition: [1.95, 2.75, -2.5],
+    capabilities: ['inspect.model', 'glitch.autofix', 'capture.view', 'reference.compare'],
+  },
 };
+
+export const MATERIAL_PRESETS = {
+  clay: { label: 'Sculpt Clay', color: '#C2BEB8', metalness: 0.04, roughness: 0.88, emissiveIntensity: 0, opacity: 1 },
+  titanium: { label: 'Brushed Titanium', color: '#9DA7B4', metalness: 0.92, roughness: 0.28, emissiveIntensity: 0, opacity: 1 },
+  anodized: { label: 'Anodized Alloy', color: '#3B4657', metalness: 0.82, roughness: 0.34, emissiveIntensity: 0, opacity: 1 },
+  chrome: { label: 'Mirror Chrome', color: '#E8EDF3', metalness: 1.0, roughness: 0.06, emissiveIntensity: 0, opacity: 1 },
+  carpaint: { label: 'Gloss Car Paint', color: '#E83EA0', metalness: 0.32, roughness: 0.14, emissiveIntensity: 0.05, opacity: 1 },
+  glass: { label: 'Frosted Glass', color: '#BAE6FD', metalness: 0.1, roughness: 0.12, emissiveIntensity: 0, opacity: 0.42 },
+  ceramic: { label: 'Matte Ceramic', color: '#F2EFE9', metalness: 0.05, roughness: 0.42, emissiveIntensity: 0, opacity: 1 },
+  rubber: { label: 'Grip Rubber', color: '#1F2329', metalness: 0.04, roughness: 0.94, emissiveIntensity: 0, opacity: 1 },
+  carbon: { label: 'Carbon Weave', color: '#1B1F26', metalness: 0.48, roughness: 0.36, emissiveIntensity: 0, opacity: 1 },
+  neon: { label: 'Emissive Neon', color: '#38BDF8', metalness: 0.15, roughness: 0.2, emissiveIntensity: 1.45, opacity: 1 },
+};
+
+export const RENDER_MODES = [
+  { id: 'lit', label: 'Lit' },
+  { id: 'clay', label: 'Clay' },
+  { id: 'wireframe', label: 'Wire' },
+  { id: 'normals', label: 'Normals' },
+  { id: 'bounds', label: 'Bounds' },
+];
 
 export const GEOMETRY_TYPES = [
   'box',
@@ -168,12 +204,18 @@ export const GEOMETRY_TYPES = [
   'dodecahedron',
   'torus',
   'cone',
+  'capsule',
+  'arch',
+  'latheVase',
+  'massingBlock',
+  'plane',
   'sentinel',
   'gyro',
   'monolith',
   'beacon',
   'pedestal',
   'uiPanel',
+  'sparkleSmash',
 ];
 
 export const CAMERA_PRESETS = {
@@ -204,6 +246,11 @@ export function createBaseEnvironment(themeId = 'obsidian') {
     uiExploded: false,
     uiExplodeGap: 1.15,
     bloomHint: 0.35,
+    // Blender + Forma AI Workbench fields
+    renderMode: 'lit', // 'lit' | 'clay' | 'wireframe' | 'normals' | 'bounds'
+    timeOfDay: 13.5, // 5.0 - 20.0 solar study
+    showSunArc: false,
+    siteContext: 'studio', // 'studio' | 'urban' | 'compass'
   };
 }
 
@@ -537,6 +584,15 @@ export function createDefaultScene(themeId = 'obsidian') {
       updatedBy: 'system',
       updatedAt: new Date().toISOString(),
     },
+    inspector: {
+      enabled: true,
+      strictness: 4, // 1–10; default 4 = Balanced (pragmatic, low token cost)
+      autoFix: true,
+      referenceImage: null,
+      lastReport: null,
+      reports: [],
+    },
+    variants: [],
     activity: [
       {
         id: 'act-init',

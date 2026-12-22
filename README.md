@@ -2,6 +2,8 @@
 
 **Live UI & 3D spatial studio + MCP server** that lets **Claude Code**, **Antigravity**, and **Codex** visually inspect your interface and 3D models, represent each agent as a distinct animated 3D construct, and perform live bidirectional edits.
 
+> Watch the launch promo video: [`assets/gods-eye-promo.mp4`](assets/gods-eye-promo.mp4) (1080p, 28s) — and if you like it, **star the repo on GitHub!**
+
 ---
 
 ## What It Does
@@ -118,7 +120,28 @@ GODS_EYE_AGENT = "codex"
 
 ---
 
-## MCP Tools Exposed (20)
+## Lightweight AI 3D Modeling Suite (Blender + Forma Inspired)
+
+- **Non-Destructive Modifier Stack**: Mirror (`X`/`Y`/`Z`), Linear/Radial Array, Displace Noise, Twist Deform, Wireframe Cage overlay, and Flat/Smooth Normals — live on any object via UI or MCP.
+- **Procedural PBR Material Library**: One-click presets (`clay`, `titanium`, `anodized`, `chrome`, `carpaint`, `glass`, `ceramic`, `rubber`, `carbon`, `neon`) plus **Snap to Ground**.
+- **Diagnostic Shading Modes**: Switch instantaneously between `Lit` PBR, `Clay` sculpt, `Wire` topology, `Normals`, and `Bounds` boxes so AI agents can inspect geometry cleanly.
+- **Forma-Inspired Solar & Site Analysis**: Real `Time of Day` (05:00–20:00) solar path study with golden-hour color shift and optional solar arc overlay, `Studio` / `Urban Massing` / `Compass` site contexts, live `Triangles` / `AI Budget` / `Footprint m²` / `Sun Elev` metrics, and `Variant A/B/C` proposal snapshots.
+- **Built-in Vehicle Blueprint**: Includes the procedural `sparkleSmash` unicorn Monster Jam truck model with its own dedicated live customizer.
+
+## Permanent 3D Model Inspector Subagent (`3d-model-inspector`)
+
+- Available in the Studio **QA** tab, REST API (`/api/inspector/run`, `/api/inspector/config`), MCP (`inspect_model`, `set_inspector_strictness`), and blueprint [`configs/inspector-subagent.md`](configs/inspector-subagent.md).
+- **Strictness Meter (1–10, default `4` Balanced)**:
+  - `1–3` (**Lenient**, pass ≥ 45) — quick sanity check, low token usage.
+  - `4–6` (**Balanced**, pass ≥ 65) — default pragmatic check; passes good-enough models cleanly.
+  - `7–8` (**Strict**, pass ≥ 80) — displays an amber **token/usage warning**.
+  - `9–10` (**Perfectionist**, pass ≥ 92) — displays a critical **heavy token/usage warning**.
+- **Auto-Fixes Small Glitches**: Safely repairs NaN/extreme coordinates, degenerate/negative scale axes, sunken grounding below the plinth, blown-out emissive values, and accidental near-invisible opacity.
+- **Reference vs No-Reference**: Compares against a reference image checklist when provided; otherwise performs a standalone glitch & coherence check.
+
+---
+
+## MCP Tools Exposed (26)
 
 | Tool | Purpose |
 | --- | --- |
@@ -129,6 +152,11 @@ GODS_EYE_AGENT = "codex"
 | `get_annotations` / `add_annotation` / `resolve_annotation` | Spatial "Point & Ask" pin workflow |
 | `set_agent_status` | Animate agent 3D model and optionally emit a live beam to a target |
 | `create_object` / `update_object` / `delete_object` | Spawn, restyle, transform, or remove 3D models |
+| `apply_material_preset` | Apply PBR presets (`clay`, `titanium`, `chrome`, `carpaint`, `glass`, `carbon`, etc.) |
+| `set_modifiers` | Apply non-destructive Mirror, Array, Displace, Twist, Wire Cage, and Flat Normals |
+| `set_render_mode` | Switch diagnostic shading (`lit`, `clay`, `wireframe`, `normals`, `bounds`) |
+| `set_forma_analysis` | Set solar `timeOfDay`, `showSunArc`, and `siteContext` (`studio`, `urban`, `compass`) |
+| `inspect_model` / `set_inspector_strictness` | Run permanent QA Inspector, auto-fix glitches, and tune strictness (1–10) |
 | `create_ui_panel` / `update_ui_panel` | Create or live-edit floating spatial UI cards and metrics |
 | `set_theme` | Switch between `obsidian`, `daylight`, `blueprint`, `amber` |
 | `update_environment` | Lighting, fog, exposure, floor style, UI Z-stack explode, auto-orbit, beams, labels |

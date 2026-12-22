@@ -3,9 +3,12 @@ import path from 'node:path';
 import {
   THEMES,
   GEOMETRY_TYPES,
+  MATERIAL_PRESETS,
+  RENDER_MODES,
   createDefaultScene,
   getPresets,
 } from './presets.js';
+import { getStrictnessMeta, runModelInspection } from './inspector.js';
 
 const MAX_HISTORY = 120;
 const MAX_ACTIVITY = 80;
@@ -226,6 +229,9 @@ export class SceneStore {
       },
       themes: Object.values(THEMES).map((t) => ({ id: t.id, name: t.name, mode: t.mode, uiAccent: t.uiAccent, background: t.background })),
       presets: getPresets().map((p) => ({ id: p.id, name: p.name, description: p.description })),
+      materialPresets: MATERIAL_PRESETS,
+      renderModes: RENDER_MODES,
+      inspectorStrictnessMeta: getStrictnessMeta(this.state.inspector?.strictness ?? 4),
     };
   }
 
@@ -715,8 +721,89 @@ ${agentVars}
     if (patch.showLabels !== undefined) env.showLabels = Boolean(patch.showLabels);
     if (patch.uiExploded !== undefined) env.uiExploded = Boolean(patch.uiExploded);
     if (patch.uiExplodeGap !== undefined) env.uiExplodeGap = clamp(patch.uiExplodeGap, 0.3, 3.5, env.uiExplodeGap);
+    if (patch.renderMode !== undefined && RENDER_MODES.some((r) => r.id === patch.renderMode)) {
+      env.renderMode = patch.renderMode;
+    }
+    if (patch.timeOfDay !== undefined) env.timeOfDay = clamp(patch.timeOfDay, 5, 20, env.timeOfDay ?? 13.5);
+    if (patch.showSunArc !== undefined) env.showSunArc = Boolean(patch.showSunArc);
+    if (patch.siteContext !== undefined && ['studio', 'urban', 'compass'].includes(patch.siteContext)) {
+      env.siteContext = patch.siteContext;
+    }
     this._commitSnapshot(prev, author, 'environment.update', `Updated studio environment`, null, false);
     return deepClone(env);
+  }
+
+  updateInspectorConfig(patch = {}, author = 'user') {
+    if (!this.state.inspector) {
+      this.state.inspector = { enabled: true, strictness: 4, autoFix: true, referenceImage: null, lastReport: null, reports: [] };
+    }
+    const cfg = this.state.inspector;
+    if (patch.enabled !== undefined) cfg.enabled = Boolean(patch.enabled);
+    if (patch.strictness !== undefined) cfg.strictness = clamp(Math.round(Number(patch.strictness)), 1, 10, cfg.strictness);
+    if (patch.autoFix !== undefined) cfg.autoFix = Boolean(patch.autoFix);
+    if (patch.referenceImage !== undefined) cfg.referenceImage = patch.referenceImage ? String(patch.referenceImage).slice(0, 200) : null;
+    const meta = getStrictnessMeta(cfg.strictness);
+    if (this.state.agents?.inspector) {
+      this.state.agents.inspector.statusDetail = `${meta.tier} strictness (${meta.level}/10)`;
+    }
+    this._scheduleSave();
+    this.emit({ type: 'state:update', author, action: 'inspector.config', summary: `QA strictness set to ${meta.level}/10 (${meta.tier})`, state: this.getFullState() });
+    return { ...deepClone(cfg), strictnessMeta: meta };
+  }
+
+  runInspector(options = {}, author = 'inspector') {
+    if (!this.state.inspector) {
+      this.state.inspector = { enabled: true, strictness: 4, autoFix: true, referenceImage: null, lastReport: null, reports: [] };
+    }
+    if (this.state.agents?.inspector) {
+      this.setAgentStatus('inspector', 'inspecting', 'Running 3D QA inspection…', options.targetId || this.state.selection?.selectedId || null);
+    }
+    const report = runModelInspection(this, options);
+    this.state.inspector.lastReport = report;
+    this.state.inspector.reports = [report, ...(this.state.inspector.reports || [])].slice(0, 20);
+    if (this.state.agents?.inspector) {
+      this.setAgentStatus(
+        'inspector',
+        report.verdict === 'PASS' ? 'completed' : 'verifying',
+        report.verdict === 'PASS' ? `PASS (${report.score}/100)` : `${report.flawsForMainAgent.length} flaw(s) flagged`,
+        report.targetId !== 'scene' ? report.targetId : null,
+      );
+    }
+    this._recordActivity(author, 'inspector.run', report.summary, report.targetId !== 'scene' ? report.targetId : null);
+    this._scheduleSave();
+    this.emit({ type: 'state:update', author, action: 'inspector.run', summary: report.summary, state: this.getFullState() });
+    return report;
+  }
+
+  saveVariant(label = 'Variant A', author = 'user') {
+    if (!Array.isArray(this.state.variants)) this.state.variants = [];
+    const cleanLabel = String(label || 'Variant').slice(0, 24);
+    const snapshot = {
+      id: `var-${cleanLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      label: cleanLabel,
+      savedAt: new Date().toISOString(),
+      theme: this.state.theme,
+      environment: deepClone(this.state.environment),
+      objects: deepClone(this.state.objects),
+    };
+    const idx = this.state.variants.findIndex((v) => v.id === snapshot.id);
+    if (idx !== -1) this.state.variants[idx] = snapshot;
+    else this.state.variants.push(snapshot);
+    this.state.variants = this.state.variants.slice(0, 4);
+    this._scheduleSave();
+    this.emit({ type: 'state:update', author, action: 'variant.save', summary: `Saved proposal "${cleanLabel}"`, state: this.getFullState() });
+    return deepClone(snapshot);
+  }
+
+  loadVariant(variantId, author = 'user') {
+    const v = (this.state.variants || []).find((x) => x.id === variantId || x.label === variantId);
+    if (!v) throw new Error(`Variant not found: ${variantId}`);
+    const prev = deepClone(this.state);
+    this.state.theme = v.theme;
+    this.state.environment = deepClone(v.environment);
+    this.state.objects = deepClone(v.objects);
+    this._commitSnapshot(prev, author, 'variant.load', `Loaded proposal "${v.label}"`, null, false);
+    return this.getFullState();
   }
 
   setCamera(patch = {}, author = 'user') {

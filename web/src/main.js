@@ -131,6 +131,14 @@ const uiHandlers = {
       .then(() => toast(`Duplicated "${obj.name}"`));
   },
   onDeleteObject: (id) => client.deleteObject(id).then(() => toast('Object removed')),
+  onGroundObject: (id) => client.groundObject(id).then(() => toast('Snapped to ground plinth', '#34D399')),
+  getAnalytics: () => scene3d.getAnalytics(),
+  onSaveVariant: (label) => client.saveVariant(`Variant ${label}`).then(() => toast(`Saved Variant ${label}`, '#38BDF8')),
+  onLoadVariant: (id) => client.loadVariant(id).then(() => toast('Loaded design proposal')),
+  onInspectorConfig: (patch) => client.updateInspectorConfig(patch).then((res) => {
+    if (res?.strictnessMeta?.usageWarning) toast(res.strictnessMeta.usageWarning, '#F59E0B');
+  }),
+  onRunInspector: (options) => client.runInspector(options).then((r) => toast(r.verdict === 'PASS' ? `QA PASS (${r.score}/100)` : `QA: ${r.flawsForMainAgent.length} flaw(s)`, r.verdict === 'PASS' ? '#34D399' : '#F59E0B')),
   onUpdateUI: (id, patch) => client.updateUIPanel(id, patch).catch((e) => toast(e.message, '#F06565')),
   onDeleteUI: (id) => client.deleteUIPanel(id).then(() => toast('UI panel removed')),
   onAgentStatus: (agentId, status, detail, targetId) => client.setAgentStatus(agentId, status, detail, targetId),

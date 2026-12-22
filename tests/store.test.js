@@ -58,3 +58,40 @@ test('SceneStore handles UI panel updates, themes, annotations, and CSS token ex
   assert.match(css, /--agent-codex:/);
   store.dispose();
 });
+
+test('SceneStore QA Inspector warns at strictness >= 7, auto-fixes glitches, and saves Forma variants', () => {
+  const store = new SceneStore({ persist: false });
+  const lowCfg = store.updateInspectorConfig({ strictness: 4 });
+  assert.equal(lowCfg.strictnessMeta.tier, 'Balanced');
+  assert.equal(lowCfg.strictnessMeta.usageWarning, null);
+
+  const highCfg = store.updateInspectorConfig({ strictness: 8 });
+  assert.equal(highCfg.strictnessMeta.warningLevel, 'warn');
+  assert.ok(highCfg.strictnessMeta.usageWarning);
+
+  const critCfg = store.updateInspectorConfig({ strictness: 10 });
+  assert.equal(critCfg.strictnessMeta.warningLevel, 'critical');
+
+  // Create glitched object sunken below plinth with blowout emissive
+  const badObj = store.createObject({
+    name: 'Glitch Mesh',
+    geometry: 'box',
+    position: [0, -3.5, 0],
+    emissiveIntensity: 3.5,
+  }, 'codex');
+
+  store.updateObject(badObj.id, {
+    materialPreset: 'titanium',
+    modifiers: { mirrorX: true, arrayMode: 'radial', arrayCount: 4, flatShading: true },
+  }, 'antigravity');
+
+  const report = store.runInspector({ targetId: badObj.id, strictness: 4, autoFix: true, hasReference: false });
+  assert.ok(report.autoFixesApplied.length >= 1);
+  assert.equal(report.verdict, 'PASS');
+
+  // Save & load Forma design variant
+  store.saveVariant('Variant A');
+  assert.equal(store.state.variants.length, 1);
+  store.loadVariant('Variant A');
+  store.dispose();
+});

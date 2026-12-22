@@ -206,6 +206,21 @@ export class StudioClient {
   deleteObject(id) {
     return this.rpc({ type: 'object:delete', id }, () => this.api(`/api/objects/${encodeURIComponent(id)}`, 'DELETE'));
   }
+  groundObject(id) {
+    return this.rpc({ type: 'object:ground', id }, () => this.api(`/api/objects/${encodeURIComponent(id)}/ground`, 'POST', {}));
+  }
+  updateInspectorConfig(patch) {
+    return this.rpc({ type: 'inspector:config', patch }, () => this.api('/api/inspector/config', 'PATCH', patch));
+  }
+  runInspector(options = {}) {
+    return this.rpc({ type: 'inspector:run', options }, () => this.api('/api/inspector/run', 'POST', options));
+  }
+  saveVariant(label) {
+    return this.rpc({ type: 'variant:save', label }, () => this.api('/api/variants/save', 'POST', { label }));
+  }
+  loadVariant(id) {
+    return this.rpc({ type: 'variant:load', id }, () => this.api('/api/variants/load', 'POST', { id }));
+  }
   updateUIPanel(id, patch) {
     return this.rpc({ type: 'ui:update', id, patch }, () => this.api(`/api/ui/panels/${encodeURIComponent(id)}`, 'PATCH', patch));
   }

@@ -325,6 +325,88 @@ export const MCP_TOOLS = [
     description: 'Export the active UI and agent palette as copy-paste CSS custom properties.',
     inputSchema: { type: 'object', properties: {} },
   },
+  {
+    name: 'inspect_model',
+    description: 'Run the permanent 3D Model Inspector QA subagent engine. Detects/auto-fixes small 3D glitches, compares against reference image checklist when hasReference=true, and returns PASS/NEEDS_FIX using the strictness meter (1-10).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        targetId: { type: 'string' },
+        strictness: { type: 'number', minimum: 1, maximum: 10 },
+        autoFix: { type: 'boolean' },
+        hasReference: { type: 'boolean' },
+        referenceNote: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'set_inspector_strictness',
+    description: 'Set the QA Inspector strictness meter (1-10, default 4 Balanced). Levels >=7 return a token/usage warning.',
+    inputSchema: {
+      type: 'object',
+      required: ['strictness'],
+      properties: {
+        strictness: { type: 'number', minimum: 1, maximum: 10 },
+        autoFix: { type: 'boolean' },
+      },
+    },
+  },
+  {
+    name: 'apply_material_preset',
+    description: 'Apply a Blender-style procedural PBR material preset to a 3D object.',
+    inputSchema: {
+      type: 'object',
+      required: ['id', 'preset'],
+      properties: {
+        id: { type: 'string' },
+        preset: { type: 'string', enum: ['clay', 'titanium', 'anodized', 'chrome', 'carpaint', 'glass', 'ceramic', 'rubber', 'carbon', 'neon'] },
+      },
+    },
+  },
+  {
+    name: 'set_modifiers',
+    description: 'Apply non-destructive Blender-inspired modifiers (mirror, array, displace, twist, wireframe cage, flat shading) to a 3D object.',
+    inputSchema: {
+      type: 'object',
+      required: ['id'],
+      properties: {
+        id: { type: 'string' },
+        mirrorX: { type: 'boolean' },
+        mirrorY: { type: 'boolean' },
+        mirrorZ: { type: 'boolean' },
+        arrayMode: { type: 'string', enum: ['none', 'linear', 'radial'] },
+        arrayCount: { type: 'number' },
+        arrayRadius: { type: 'number' },
+        displaceAmp: { type: 'number' },
+        twistAngle: { type: 'number' },
+        wireframeCage: { type: 'boolean' },
+        flatShading: { type: 'boolean' },
+      },
+    },
+  },
+  {
+    name: 'set_render_mode',
+    description: 'Switch diagnostic shading mode (lit PBR, clay sculpt, wireframe, normals diagnostic, or bounds box).',
+    inputSchema: {
+      type: 'object',
+      required: ['mode'],
+      properties: {
+        mode: { type: 'string', enum: ['lit', 'clay', 'wireframe', 'normals', 'bounds'] },
+      },
+    },
+  },
+  {
+    name: 'set_forma_analysis',
+    description: 'Configure Forma-inspired sun path time-of-day shadow study, site massing context, or solar arc overlay.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        timeOfDay: { type: 'number', minimum: 5, maximum: 20 },
+        showSunArc: { type: 'boolean' },
+        siteContext: { type: 'string', enum: ['studio', 'urban', 'compass'] },
+      },
+    },
+  },
 ];
 
 async function executeTool(name, args = {}) {
@@ -436,6 +518,47 @@ async function executeTool(name, args = {}) {
         const res = await fetch(`${BASE_URL}/api/tokens.css`, { signal: AbortSignal.timeout(4000) });
         const css = await res.text();
         return { content: [{ type: 'text', text: css }] };
+      }
+      case 'inspect_model': {
+        const res = await apiFetch('/api/inspector/run', { method: 'POST', body: JSON.stringify(args), agent });
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      }
+      case 'set_inspector_strictness': {
+        const res = await apiFetch('/api/inspector/config', { method: 'PATCH', body: JSON.stringify(args), agent });
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      }
+      case 'apply_material_preset': {
+        const res = await apiFetch(`/api/objects/${encodeURIComponent(args.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ materialPreset: args.preset }),
+          agent,
+        });
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      }
+      case 'set_modifiers': {
+        const { id, ...modifiers } = args;
+        const res = await apiFetch(`/api/objects/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ modifiers }),
+          agent,
+        });
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      }
+      case 'set_render_mode': {
+        const res = await apiFetch('/api/environment', {
+          method: 'PATCH',
+          body: JSON.stringify({ renderMode: args.mode }),
+          agent,
+        });
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
+      }
+      case 'set_forma_analysis': {
+        const res = await apiFetch('/api/environment', {
+          method: 'PATCH',
+          body: JSON.stringify(args),
+          agent,
+        });
+        return { content: [{ type: 'text', text: JSON.stringify(res, null, 2) }] };
       }
       default:
         return { isError: true, content: [{ type: 'text', text: `Unknown tool: ${name}` }] };

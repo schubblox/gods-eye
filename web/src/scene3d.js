@@ -4,6 +4,7 @@ import { TransformControls } from 'three/examples/jsm/controls/TransformControls
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { buildSparkleSmash } from './models/sparkle-smash.js';
 
 function roundRectPath(ctx, x, y, w, h, r) {
   const radius = Math.min(r, w / 2, h / 2);
@@ -260,6 +261,15 @@ export class GodsEyeScene3D {
     this.pinEls = new Map(); // id -> HTMLElement
     this.stackGuides = new THREE.Group();
     this.scene.add(this.stackGuides);
+
+    // Forma-inspired Site Context, Solar Path Arc & Bounds Diagnostics
+    this.siteContextGroup = new THREE.Group();
+    this.scene.add(this.siteContextGroup);
+    this.sunArcGroup = new THREE.Group();
+    this.scene.add(this.sunArcGroup);
+    this.boundsGroup = new THREE.Group();
+    this.scene.add(this.boundsGroup);
+    this._currentSiteContext = null;
 
     // Interaction state
     this.toolMode = 'select';
@@ -666,6 +676,79 @@ export class GodsEyeScene3D {
         group.add(mesh);
         break;
       }
+      case 'capsule': {
+        const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.78, 12, 28), primaryMat);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+        break;
+      }
+      case 'arch': {
+        const s = new THREE.Shape();
+        s.moveTo(-0.78, -0.6);
+        s.lineTo(-0.78, 0.2);
+        s.absarc(0, 0.2, 0.78, Math.PI, 0, true);
+        s.lineTo(0.78, -0.6);
+        s.lineTo(0.42, -0.6);
+        s.lineTo(0.42, 0.2);
+        s.absarc(0, 0.2, 0.42, 0, Math.PI, false);
+        s.lineTo(-0.42, -0.6);
+        s.closePath();
+        const geo = new THREE.ExtrudeGeometry(s, { depth: 0.46, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 3 });
+        geo.translate(0, 0, -0.23);
+        const mesh = new THREE.Mesh(geo, primaryMat);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+        break;
+      }
+      case 'latheVase': {
+        const pts = [];
+        for (let i = 0; i <= 20; i++) {
+          const t = i / 20;
+          pts.push(new THREE.Vector2(0.18 + Math.sin(t * Math.PI * 1.15) * 0.28 + (1 - t) * 0.14, (t - 0.5) * 1.25));
+        }
+        const mesh = new THREE.Mesh(new THREE.LatheGeometry(pts, 32), primaryMat);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+        break;
+      }
+      case 'massingBlock': {
+        const h = 1.6;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, h, 0.85), primaryMat);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+        // Forma-style floor plate datum lines
+        const plateMat = new THREE.LineBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.28 });
+        for (let i = 1; i < 6; i++) {
+          const y = -h / 2 + (i / 6) * h;
+          const pts = [
+            new THREE.Vector3(-0.56, y, -0.43),
+            new THREE.Vector3(0.56, y, -0.43),
+            new THREE.Vector3(0.56, y, 0.43),
+            new THREE.Vector3(-0.56, y, 0.43),
+            new THREE.Vector3(-0.56, y, -0.43),
+          ];
+          group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), plateMat));
+        }
+        break;
+      }
+      case 'plane': {
+        const geo = new THREE.PlaneGeometry(2.2, 2.2, 16, 16);
+        geo.rotateX(-Math.PI / 2);
+        const mesh = new THREE.Mesh(geo, primaryMat);
+        mesh.receiveShadow = true;
+        mesh.material.side = THREE.DoubleSide;
+        group.add(mesh);
+        break;
+      }
+      case 'sparkleSmash': {
+        const built = buildSparkleSmash(data);
+        this._applyRenderModeOverride(built.group, data);
+        return built;
+      }
       case 'octahedron':
       default: {
         const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 0), primaryMat);
@@ -675,6 +758,11 @@ export class GodsEyeScene3D {
         break;
       }
     }
+
+    // Apply Blender-inspired non-destructive modifier stack
+    this._applyModifiers(group, data);
+    // Apply diagnostic render mode override (clay, wireframe, normals)
+    this._applyRenderModeOverride(group, data);
 
     // Subtle glowing base halo ring for agent avatars
     if (data.kind === 'agent') {
@@ -689,6 +777,277 @@ export class GodsEyeScene3D {
     }
 
     return { group, animParts };
+  }
+
+  _applyModifiers(group, data) {
+    const mods = data.modifiers || {};
+    const hasDeform = (mods.displaceAmp || 0) > 0 || Math.abs(mods.twistAngle || 0) > 0.001 || mods.flatShading || mods.wireframeCage;
+    if (hasDeform) {
+      const cages = [];
+      group.traverse((child) => {
+        if (!child.isMesh || !child.geometry) return;
+        if ((mods.displaceAmp || 0) > 0 || Math.abs(mods.twistAngle || 0) > 0.001) {
+          child.geometry = child.geometry.clone();
+          const pos = child.geometry.attributes.position;
+          if (pos) {
+            const amp = mods.displaceAmp || 0;
+            const twist = mods.twistAngle || 0;
+            for (let i = 0; i < pos.count; i++) {
+              let x = pos.getX(i);
+              let y = pos.getY(i);
+              let z = pos.getZ(i);
+              if (amp > 0) {
+                const n = Math.sin(x * 7.3 + y * 5.1) * Math.cos(z * 6.7 + y * 3.9);
+                x += n * amp * 0.4;
+                y += n * amp * 0.35;
+                z += n * amp * 0.4;
+              }
+              if (twist !== 0) {
+                const a = y * twist;
+                const c = Math.cos(a);
+                const s = Math.sin(a);
+                const nx = x * c - z * s;
+                const nz = x * s + z * c;
+                x = nx;
+                z = nz;
+              }
+              pos.setXYZ(i, x, y, z);
+            }
+            pos.needsUpdate = true;
+            child.geometry.computeVertexNormals();
+          }
+        }
+        if (mods.flatShading && child.material && 'flatShading' in child.material) {
+          child.material.flatShading = true;
+          child.material.needsUpdate = true;
+        }
+        if (mods.wireframeCage) {
+          const cage = new THREE.Mesh(
+            child.geometry,
+            new THREE.MeshBasicMaterial({ color: '#FFFFFF', wireframe: true, transparent: true, opacity: 0.28 }),
+          );
+          cage.scale.setScalar(1.012);
+          cage.position.copy(child.position);
+          cage.rotation.copy(child.rotation);
+          cages.push({ parent: child.parent, cage });
+        }
+      });
+      for (const item of cages) item.parent?.add(item.cage);
+    }
+
+    // Non-destructive Mirror X / Y / Z
+    const mirrors = [];
+    if (mods.mirrorX) mirrors.push([-1, 1, 1, 1.35, 0, 0]);
+    if (mods.mirrorY) mirrors.push([1, -1, 1, 0, 1.35, 0]);
+    if (mods.mirrorZ) mirrors.push([1, 1, -1, 0, 0, 1.35]);
+    if (mirrors.length > 0 && group.children.length > 0) {
+      const sourceKids = group.children.map((c) => c.clone(true));
+      for (const [sx, sy, sz, ox, oy, oz] of mirrors) {
+        const mWrap = new THREE.Group();
+        mWrap.scale.set(sx, sy, sz);
+        mWrap.position.set(ox, oy, oz);
+        sourceKids.forEach((k) => mWrap.add(k.clone(true)));
+        group.add(mWrap);
+      }
+    }
+
+    // Non-destructive Linear or Radial Array
+    const count = Math.min(12, Math.max(1, Math.round(mods.arrayCount || 1)));
+    if (mods.arrayMode && mods.arrayMode !== 'none' && count > 1 && group.children.length > 0) {
+      const baseKids = group.children.map((c) => c.clone(true));
+      const rad = mods.arrayRadius ?? 1.8;
+      for (let i = 1; i < count; i++) {
+        const copy = new THREE.Group();
+        if (mods.arrayMode === 'radial') {
+          const a = (i / count) * Math.PI * 2;
+          copy.position.set(Math.cos(a) * rad, 0, Math.sin(a) * rad);
+          copy.rotation.y = -a;
+        } else {
+          copy.position.set(i * (rad * 0.85), 0, 0);
+        }
+        baseKids.forEach((k) => copy.add(k.clone(true)));
+        group.add(copy);
+      }
+    }
+  }
+
+  _applyRenderModeOverride(group, data) {
+    const mode = this.currentState?.environment?.renderMode || 'lit';
+    if (mode === 'lit' || mode === 'bounds' || data.id === 'stage-plinth') return;
+    group.traverse((child) => {
+      if (!child.isMesh) return;
+      if (mode === 'clay') {
+        child.material = new THREE.MeshStandardMaterial({ color: '#B9B5AE', roughness: 0.88, metalness: 0.04 });
+      } else if (mode === 'wireframe') {
+        child.material = new THREE.MeshBasicMaterial({
+          color: this.themeMode === 'light' ? '#1E293B' : '#38BDF8',
+          wireframe: true,
+          transparent: true,
+          opacity: 0.72,
+        });
+      } else if (mode === 'normals') {
+        child.material = new THREE.MeshNormalMaterial({ flatShading: Boolean(data.modifiers?.flatShading) });
+      }
+    });
+  }
+
+  _syncFormaEnvironment(env) {
+    // Sun path time-of-day solar study (5:00 – 20:00)
+    const tod = env.timeOfDay ?? 13.5;
+    const norm = Math.max(0, Math.min(1, (tod - 5) / 15));
+    const elevAngle = Math.sin(norm * Math.PI) * (Math.PI * 0.44) + 0.14;
+    const azimAngle = (norm - 0.5) * Math.PI * 1.15 + ((env.keyLightAngle ?? 42) - 42) * (Math.PI / 180);
+    const sunDist = 14;
+    const sx = Math.sin(azimAngle) * Math.cos(elevAngle) * sunDist;
+    const sy = Math.sin(elevAngle) * sunDist;
+    const sz = Math.cos(azimAngle) * Math.cos(elevAngle) * sunDist;
+    this.keyLight.position.set(sx, sy, sz);
+
+    // Subtle warm golden hour tint near sunrise/sunset
+    const warmness = Math.pow(1 - Math.sin(norm * Math.PI), 2);
+    const sunCol = new THREE.Color('#FFF7EC').lerp(new THREE.Color('#FFAA6B'), warmness * 0.82);
+    this.keyLight.color.copy(sunCol);
+    this.sunMetrics = {
+      timeOfDay: tod,
+      elevationDeg: Math.round((elevAngle * 180) / Math.PI),
+      azimuthDeg: Math.round(((azimAngle * 180) / Math.PI + 360) % 360),
+    };
+
+    // Draw optional dashed Solar Path Arc + glowing Sun orb
+    while (this.sunArcGroup.children.length > 0) {
+      const c = this.sunArcGroup.children.pop();
+      c.geometry?.dispose();
+      c.material?.dispose();
+    }
+    if (env.showSunArc) {
+      const arcPts = [];
+      for (let i = 0; i <= 40; i++) {
+        const u = i / 40;
+        const ea = Math.sin(u * Math.PI) * (Math.PI * 0.44) + 0.14;
+        const az = (u - 0.5) * Math.PI * 1.15 + ((env.keyLightAngle ?? 42) - 42) * (Math.PI / 180);
+        arcPts.push(new THREE.Vector3(Math.sin(az) * Math.cos(ea) * 10, Math.sin(ea) * 10, Math.cos(az) * Math.cos(ea) * 10));
+      }
+      const arcLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(arcPts),
+        new THREE.LineDashedMaterial({ color: '#F59E0B', transparent: true, opacity: 0.55, dashSize: 0.3, gapSize: 0.18 }),
+      );
+      arcLine.computeLineDistances();
+      this.sunArcGroup.add(arcLine);
+
+      const sunOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 16, 16),
+        new THREE.MeshBasicMaterial({ color: sunCol }),
+      );
+      sunOrb.position.set(sx * (10 / sunDist), sy * (10 / sunDist), sz * (10 / sunDist));
+      this.sunArcGroup.add(sunOrb);
+    }
+
+    // Forma Site Context ('studio' | 'urban' | 'compass')
+    const ctxKey = `${env.siteContext || 'studio'}-${this.themeMode}`;
+    if (this._currentSiteContext !== ctxKey) {
+      this._currentSiteContext = ctxKey;
+      while (this.siteContextGroup.children.length > 0) {
+        const c = this.siteContextGroup.children.pop();
+        c.geometry?.dispose();
+        c.material?.dispose();
+      }
+      if (env.siteContext === 'urban') {
+        const bMat = new THREE.MeshStandardMaterial({
+          color: this.themeMode === 'light' ? '#D5D1C8' : '#1E2530',
+          roughness: 0.9,
+          metalness: 0.05,
+          transparent: true,
+          opacity: 0.58,
+        });
+        const blocks = [
+          [-9.5, 1.4, -7.5, 3.2, 2.8, 3.0],
+          [-5.2, 2.1, -9.8, 2.8, 4.2, 2.8],
+          [0.8, 1.8, -10.5, 4.5, 3.6, 2.6],
+          [6.5, 2.5, -8.8, 3.0, 5.0, 3.2],
+          [10.2, 1.3, -4.0, 2.8, 2.6, 4.2],
+          [-10.4, 1.1, -1.8, 2.6, 2.2, 3.8],
+          [9.8, 1.7, 3.2, 3.4, 3.4, 2.8],
+          [-9.0, 1.0, 5.2, 3.0, 2.0, 2.8],
+        ];
+        for (const [bx, by, bz, bw, bh, bd] of blocks) {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bMat);
+          m.position.set(bx, by - 0.22, bz);
+          m.receiveShadow = true;
+          this.siteContextGroup.add(m);
+        }
+      } else if (env.siteContext === 'compass') {
+        const tickMat = new THREE.MeshBasicMaterial({ color: this.themeMode === 'light' ? '#0F62FE' : '#38BDF8', transparent: true, opacity: 0.5 });
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2;
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(i === 0 ? 0.14 : 0.08, 0.02, i === 0 ? 1.4 : 0.8), tickMat);
+          bar.position.set(Math.sin(a) * 6.3, -0.19, Math.cos(a) * 6.3);
+          bar.rotation.y = a;
+          this.siteContextGroup.add(bar);
+        }
+      }
+    }
+  }
+
+  _syncBoundsHelpers() {
+    while (this.boundsGroup.children.length > 0) {
+      const c = this.boundsGroup.children.pop();
+      c.geometry?.dispose?.();
+      c.material?.dispose?.();
+    }
+    if (this.currentState?.environment?.renderMode !== 'bounds') return;
+    for (const [id, entry] of this.objectGroups.entries()) {
+      if (!entry.group.visible || id === 'stage-plinth') continue;
+      const box = new THREE.Box3().setFromObject(entry.group);
+      if (box.isEmpty()) continue;
+      this.boundsGroup.add(new THREE.Box3Helper(box, new THREE.Color('#38BDF8')));
+    }
+  }
+
+  getAnalytics() {
+    let triangles = 0;
+    let meshes = 0;
+    let footprintArea = 0;
+    let volume = 0;
+    let maxHeight = 0;
+    let selectedBounds = null;
+    const selId = this.currentState?.selection?.selectedId;
+
+    for (const [id, entry] of this.objectGroups.entries()) {
+      if (!entry.group.visible || id === 'stage-plinth') continue;
+      entry.group.traverse((c) => {
+        if (!c.isMesh || !c.geometry) return;
+        meshes += 1;
+        const count = c.geometry.index ? c.geometry.index.count / 3 : (c.geometry.attributes.position?.count || 0) / 3;
+        triangles += Math.round(count);
+      });
+      const box = new THREE.Box3().setFromObject(entry.group);
+      if (!box.isEmpty()) {
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        if (entry.data.kind !== 'agent' && entry.data.kind !== 'prop') {
+          footprintArea += size.x * size.z;
+          volume += size.x * size.y * size.z;
+          maxHeight = Math.max(maxHeight, box.max.y);
+        }
+        if (id === selId) {
+          selectedBounds = {
+            w: Number(size.x.toFixed(2)),
+            h: Number(size.y.toFixed(2)),
+            d: Number(size.z.toFixed(2)),
+          };
+        }
+      }
+    }
+    return {
+      triangles,
+      meshes,
+      footprintArea: Number(footprintArea.toFixed(2)),
+      volume: Number(volume.toFixed(2)),
+      maxHeight: Number(Math.max(0, maxHeight).toFixed(2)),
+      budgetStatus: triangles < 35000 ? 'Lightweight' : triangles < 100000 ? 'Moderate' : 'Heavy',
+      selectedBounds,
+      sun: this.sunMetrics || { timeOfDay: 13.5, elevationDeg: 58, azimuthDeg: 185 },
+    };
   }
 
   _buildUIPanelGroup(panel) {
@@ -735,13 +1094,12 @@ export class GodsEyeScene3D {
 
     this.ambientLight.intensity = env.ambientIntensity ?? 0.45;
     this.keyLight.intensity = env.keyLightIntensity ?? 2.1;
-    const ang = ((env.keyLightAngle ?? 42) * Math.PI) / 180;
-    this.keyLight.position.set(Math.cos(ang) * 9.5, 9.5, Math.sin(ang) * 9.5);
     this.rimLight.intensity = env.rimLightIntensity ?? 0.85;
+    this._syncFormaEnvironment(env);
 
     this.floorMesh.material.color.set(env.floorColor || '#141921');
     this.floorMesh.visible = env.floorStyle !== 'none';
-    this.gridHelper.visible = env.floorStyle === 'grid';
+    this.gridHelper.visible = env.floorStyle === 'grid' || env.siteContext === 'compass';
     this.stageRing.visible = env.floorStyle !== 'none';
     if (env.floorStyle === 'reflective') {
       this.floorMesh.material.roughness = 0.22;
@@ -763,7 +1121,8 @@ export class GodsEyeScene3D {
       const sig = JSON.stringify([
         data.geometry, data.kind, data.color, data.metalness, data.roughness,
         data.emissive, data.emissiveIntensity, data.opacity, data.wireframe,
-        this.glbCache.has(data.id),
+        data.modifiers || null, data.materialPreset || null, data.metadata?.params || null,
+        env.renderMode || 'lit', this.glbCache.has(data.id),
       ]);
       let entry = this.objectGroups.get(data.id);
       if (!entry || entry.signature !== sig) {
@@ -845,6 +1204,7 @@ export class GodsEyeScene3D {
     }
 
     this._syncStackGuides(env.uiExploded);
+    this._syncBoundsHelpers();
     this._syncSelectionAttachment();
     this._rebuildOverlayDOM();
   }
@@ -1153,6 +1513,23 @@ export class GodsEyeScene3D {
         }
         if (animParts.motes) {
           animParts.motes.rotation.y += dt * 0.25 * busyBoost;
+        }
+        if (animParts.sparkleSmash) {
+          const sp = animParts.params || {};
+          if (sp.wheelSpin) {
+            for (const w of animParts.wheels) {
+              w.rotation.z -= dt * sp.wheelSpin * 2.2;
+            }
+          }
+          if (animParts.bodyWrap && (sp.suspensionBounce || 0) > 0) {
+            animParts.bodyWrap.position.y = animParts.baseBodyY + Math.sin(t * 2.6) * 0.045 * sp.suspensionBounce;
+          }
+          if (animParts.tailGroup) {
+            animParts.tailGroup.rotation.y = Math.sin(t * 2.4) * 0.08;
+          }
+          if (animParts.hornMat && (sp.hornGlow || 0) > 0) {
+            animParts.hornMat.emissiveIntensity = sp.hornGlow * (0.85 + 0.25 * Math.sin(t * 3.8));
+          }
         }
         if (animParts.aura) {
           const pulse = 0.18 + (busyBoost > 1 ? 0.38 * (0.5 + 0.5 * Math.sin(t * 6)) : 0.08 * (0.5 + 0.5 * Math.sin(t * 2)));
