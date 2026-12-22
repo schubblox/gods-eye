@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "gods-eye": {
+      "command": "node",
+      "args": ["./server/mcp-server.js"],
+      "env": {
+        "GODS_EYE_URL": "http://127.0.0.1:4310",
+        "GODS_EYE_AGENT": "antigravity"
+      }
+    }
+  }
+}

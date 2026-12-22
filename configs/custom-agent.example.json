@@ -1,0 +1,14 @@
+[
+  {
+    "id": "ollama-local",
+    "name": "Local Llama",
+    "shortName": "Llama",
+    "vendor": "Ollama",
+    "color": "#F59E0B",
+    "accent": "#FBBF24",
+    "archetype": "beacon",
+    "role": "Local Offline Review",
+    "homePosition": [0, 1.9, -3.2],
+    "capabilities": ["scene.read", "ui.edit"]
+  }
+]

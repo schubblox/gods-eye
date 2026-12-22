@@ -1,0 +1,41 @@
+{
+  "name": "gods-eye",
+  "version": "1.0.0",
+  "description": "God's Eye — Live UI & 3D spatial viewer and MCP server that lets Claude Code, Antigravity, and Codex see, represent, and live-edit interfaces and 3D models.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "gods-eye": "./bin/gods-eye.js"
+  },
+  "scripts": {
+    "dev": "node ./bin/gods-eye.js dev",
+    "dev:server": "node ./server/index.js",
+    "dev:web": "vite --config ./web/vite.config.js",
+    "build": "vite build --config ./web/vite.config.js",
+    "start": "node ./server/index.js",
+    "mcp": "node ./server/mcp-server.js",
+    "demo": "node ./bin/gods-eye.js demo",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "claude-code",
+    "antigravity",
+    "codex",
+    "threejs",
+    "3d",
+    "ui-inspector",
+    "live-editing",
+    "spatial-ui"
+  ],
+  "dependencies": {
+    "three": "^0.170.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

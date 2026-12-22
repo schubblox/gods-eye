@@ -1,0 +1,7 @@
+[mcp_servers.gods-eye]
+command = "node"
+args = ["./server/mcp-server.js"]
+
+[mcp_servers.gods-eye.env]
+GODS_EYE_URL = "http://127.0.0.1:4310"
+GODS_EYE_AGENT = "codex"

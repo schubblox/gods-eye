@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.gods-eye/
+*.log
+.DS_Store
+.env
+.env.local
+coverage/
+.mcp.json
