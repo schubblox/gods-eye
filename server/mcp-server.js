@@ -147,7 +147,7 @@ export const MCP_TOOLS = [
         name: { type: 'string' },
         geometry: {
           type: 'string',
-          enum: ['box', 'sphere', 'torusKnot', 'cylinder', 'octahedron', 'icosahedron', 'dodecahedron', 'torus', 'cone', 'sentinel', 'gyro', 'monolith', 'beacon', 'pedestal'],
+          enum: ['box', 'sphere', 'torusKnot', 'cylinder', 'octahedron', 'icosahedron', 'dodecahedron', 'torus', 'cone', 'sentinel', 'gyro', 'monolith', 'beacon', 'pedestal', 'sparkleSmash', 'classroom', 'nature'],
         },
         position: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 },
         rotation: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 },
@@ -327,7 +327,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'inspect_model',
-    description: 'Run the permanent 3D Model Inspector QA subagent engine. Detects/auto-fixes small 3D glitches, compares against reference image checklist when hasReference=true, and returns PASS/NEEDS_FIX using the strictness meter (1-10).',
+    description: 'Run the permanent 3D Model Inspector QA subagent engine. Audits geometry glitches, PBR detailed texturing (albedo/bump/roughness maps), baked AO/lighting readiness, ACES color grading/exposure, and agent avatar obstruction/clipping. Pass showcaseMode=true and hideObstructingAvatars=true for clean model-only renders.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -336,6 +336,10 @@ export const MCP_TOOLS = [
         autoFix: { type: 'boolean' },
         hasReference: { type: 'boolean' },
         referenceNote: { type: 'string' },
+        requirePBR: { type: 'boolean', description: 'Flag flat untextured models or clay/wireframe stages lacking PBR maps and baked AO.' },
+        requireColorGrading: { type: 'boolean', description: 'Flag unbalanced exposure or diagnostic renderMode instead of ACES color-graded lit PBR.' },
+        showcaseMode: { type: 'boolean', description: 'Verify model-only showcase framing with zero agent avatar clutter.' },
+        hideObstructingAvatars: { type: 'boolean', description: 'When autoFix=true, hide agent avatars/pedestals/labels/beams clipping or cluttering the hero model.' },
       },
     },
   },

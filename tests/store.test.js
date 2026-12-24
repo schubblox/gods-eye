@@ -95,3 +95,57 @@ test('SceneStore QA Inspector warns at strictness >= 7, auto-fixes glitches, and
   store.loadVariant('Variant A');
   store.dispose();
 });
+
+test('SceneStore QA Inspector audits PBR textures, baked AO/lighting, color grading, and avatar obstruction', () => {
+  const store = new SceneStore({ persist: false });
+  const room = store.createObject({
+    id: 'qa-classroom',
+    name: 'Classroom QA',
+    geometry: 'classroom',
+    position: [0, 0.04, 0.2],
+    metadata: { params: { buildStage: 2 } },
+  }, 'claude-code');
+
+  // Place agent inside classroom bounds to trigger AVATAR_OBSTRUCTION
+  store.updateObject('agent-antigravity', { position: [0.2, 1.5, 0.2], visible: true }, 'user');
+  store.updateEnvironment({ exposure: 1.95 }, 'user');
+
+  const flagged = store.runInspector({
+    targetId: room.id,
+    strictness: 7,
+    autoFix: false,
+    requirePBR: true,
+    requireColorGrading: true,
+    showcaseMode: true,
+  });
+  assert.equal(flagged.verdict, 'NEEDS_FIX');
+  assert.equal(flagged.qualityAudit.pbrAndTexturing, 'NEEDS_FIX');
+  assert.equal(flagged.qualityAudit.bakedLightingAndAO, 'NEEDS_FIX');
+  assert.equal(flagged.qualityAudit.colorGrading, 'NEEDS_FIX');
+  assert.equal(flagged.qualityAudit.framingAndAvatars, 'NEEDS_FIX');
+  assert.ok(flagged.flawsForMainAgent.some((f) => f.code === 'MISSING_PBR_TEXTURES'));
+  assert.ok(flagged.flawsForMainAgent.some((f) => f.code === 'UNBAKED_LIGHTING_AO'));
+  assert.ok(flagged.flawsForMainAgent.some((f) => f.code === 'AVATAR_OBSTRUCTION'));
+  assert.ok(flagged.flawsForMainAgent.some((f) => f.code === 'EXPOSURE_RANGE'));
+
+  // Fix stage, exposure & auto-hide obstructing showcase avatars
+  store.updateObject(room.id, { metadata: { params: { buildStage: 4 } } }, 'claude-code');
+  store.updateEnvironment({ exposure: 1.05, renderMode: 'lit' }, 'user');
+  const fixed = store.runInspector({
+    targetId: room.id,
+    strictness: 7,
+    autoFix: true,
+    requirePBR: true,
+    requireColorGrading: true,
+    showcaseMode: true,
+    hideObstructingAvatars: true,
+  });
+  assert.equal(fixed.verdict, 'PASS');
+  assert.equal(fixed.qualityAudit.pbrAndTexturing, 'PASS');
+  assert.equal(fixed.qualityAudit.bakedLightingAndAO, 'PASS');
+  assert.equal(fixed.qualityAudit.colorGrading, 'PASS');
+  assert.equal(fixed.qualityAudit.framingAndAvatars, 'PASS');
+  assert.equal(store.state.objects.find((o) => o.id === 'agent-antigravity').visible, false);
+  store.dispose();
+});
+

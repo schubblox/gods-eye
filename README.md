@@ -2,7 +2,7 @@
 
 **Live UI & 3D spatial studio + MCP server** that lets **Claude Code**, **Antigravity**, and **Codex** visually inspect your interface and 3D models, represent each agent as a distinct animated 3D construct, and perform live bidirectional edits.
 
-> Watch the animated step-by-step promo video: [`assets/gods-eye-promo.mp4`](assets/gods-eye-promo.mp4) (720p, 36s, 4.1 MB) — featuring 3 live MCP-driven builds (**Sparkle Smash Truck**, **Golden-Hour Classroom**, and **Alpine River Gorge**). If you like it, **star the repo on GitHub!**
+> Watch the animated step-by-step promo video: [`assets/gods-eye-promo.mp4`](assets/gods-eye-promo.mp4) (720p, 36.4s, 5.1 MB) — clean model-only showcase featuring **Sparkle Smash Truck**, **Golden-Hour Classroom**, and **Alpine River Gorge** with baked PBR textures, AO, and split-tone color grading. If you like it, **star the repo on GitHub!**
 
 ---
 
@@ -136,7 +136,8 @@ GODS_EYE_AGENT = "codex"
   - `4–6` (**Balanced**, pass ≥ 65) — default pragmatic check; passes good-enough models cleanly.
   - `7–8` (**Strict**, pass ≥ 80) — displays an amber **token/usage warning**.
   - `9–10` (**Perfectionist**, pass ≥ 92) — displays a critical **heavy token/usage warning**.
-- **Auto-Fixes Small Glitches**: Safely repairs NaN/extreme coordinates, degenerate/negative scale axes, sunken grounding below the plinth, blown-out emissive values, and accidental near-invisible opacity.
+- **Auto-Fixes Small Glitches**: Safely repairs NaN/extreme coordinates, degenerate/negative scale axes, sunken grounding below the plinth, blown-out emissive values, accidental near-invisible opacity, and obstructing showcase avatars when `hideObstructingAvatars: true`.
+- **PBR, Baking, Color Grading & Framing Audits**: Verifies procedural/baked PBR maps (`albedo`, `bumpMap`, `roughnessMap`) via `requirePBR`, baked contact AO / lighting readiness (`buildStage >= 4`), ACESFilmic exposure & color-grading harmony via `requireColorGrading`, and clean avatar-free hero framing (`AVATAR_OBSTRUCTION` / `showcaseMode: true`).
 - **Reference vs No-Reference**: Compares against a reference image checklist when provided; otherwise performs a standalone glitch & coherence check.
 
 ---

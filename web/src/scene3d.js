@@ -1555,7 +1555,7 @@ export class GodsEyeScene3D {
         }
         if (animParts.classroom && animParts.sunShafts?.length) {
           animParts.sunShafts.forEach((sh, idx) => {
-            sh.material.opacity = 0.1 + Math.sin(t * 0.8 + idx) * 0.025;
+            sh.material.opacity = 0.36 + Math.sin(t * 0.8 + idx) * 0.055;
           });
         }
         if (animParts.aura) {
