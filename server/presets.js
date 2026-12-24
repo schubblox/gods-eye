@@ -216,6 +216,8 @@ export const GEOMETRY_TYPES = [
   'pedestal',
   'uiPanel',
   'sparkleSmash',
+  'classroom',
+  'nature',
 ];
 
 export const CAMERA_PRESETS = {

@@ -840,5 +840,59 @@ export function buildSparkleSmash(data = {}, _unusedMat = null) {
     animParts.tailGroup = tailGroup;
   }
 
+  // ── 8. STEP-BY-STEP BUILD STAGE (1=Wireframe Chassis, 2=Clay Wheels+Frame, 3=Clay Sculpt, 4=Full Gloss Paint)
+  const stage = Math.max(1, Math.min(4, Math.round(Number(p.buildStage ?? 4))));
+  animParts.stage = stage;
+  if (stage < 4) {
+    const wireMat = new THREE.MeshBasicMaterial({ color: '#38BDF8', wireframe: true, transparent: true, opacity: 0.8 });
+    const clayMat = new THREE.MeshStandardMaterial({ color: '#C6C1BA', roughness: 0.88, metalness: 0.04 });
+    const darkClayMat = new THREE.MeshStandardMaterial({ color: '#5A5D66', roughness: 0.85, metalness: 0.12 });
+
+    // Hide upper sculpted parts on early stages
+    if (stage <= 2) {
+      if (animParts.bodyWrap) {
+        animParts.bodyWrap.children.forEach((child, idx) => {
+          // Keep belly pan (idx 0) & 4-link bars/shocks; hide body shell + upper details (after index ~16)
+          if (child === animParts.hornGroup || child === animParts.maneGroup || child === animParts.tailGroup) {
+            child.visible = false;
+          } else if (child.isMesh && child.geometry?.type === 'ExtrudeGeometry') {
+            child.visible = false;
+          } else if (child.isMesh && child.geometry?.type === 'ShapeGeometry') {
+            child.visible = false;
+          } else if (child.isGroup && child !== animParts.hornGroup && child !== animParts.maneGroup && child !== animParts.tailGroup) {
+            // Ears/shocks: hide ears on stage <=2
+            if (child.position.y > 1.9) child.visible = false;
+          }
+        });
+      }
+      if (stage === 1) {
+        animParts.wheels.forEach((w) => {
+          w.traverse((c) => {
+            if (c.isMesh) c.material = wireMat;
+          });
+        });
+        root.traverse((c) => {
+          if (c.isMesh && c.visible) c.material = wireMat;
+        });
+      } else {
+        // Stage 2: Clay wheels & chassis blockout
+        root.traverse((c) => {
+          if (c.isMesh && c.visible) {
+            c.material = c.position.y < 0.9 ? darkClayMat : clayMat;
+          }
+        });
+      }
+    } else if (stage === 3) {
+      // Stage 3: Full sculpted Unicorn Monster Truck in smooth neutral clay
+      root.traverse((c) => {
+        if (c.isMesh) {
+          c.material = c === animParts.hornGroup?.children?.[0]
+            ? new THREE.MeshStandardMaterial({ color: '#DFD8C8', roughness: 0.55, metalness: 0.1 })
+            : clayMat;
+        }
+      });
+    }
+  }
+
   return { group: root, animParts };
 }

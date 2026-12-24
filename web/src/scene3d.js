@@ -5,6 +5,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { buildSparkleSmash } from './models/sparkle-smash.js';
+import { buildClassroom } from './models/classroom.js';
+import { buildNature } from './models/nature.js';
 
 function roundRectPath(ctx, x, y, w, h, r) {
   const radius = Math.min(r, w / 2, h / 2);
@@ -746,6 +748,16 @@ export class GodsEyeScene3D {
       }
       case 'sparkleSmash': {
         const built = buildSparkleSmash(data);
+        this._applyRenderModeOverride(built.group, data);
+        return built;
+      }
+      case 'classroom': {
+        const built = buildClassroom(data);
+        this._applyRenderModeOverride(built.group, data);
+        return built;
+      }
+      case 'nature': {
+        const built = buildNature(data);
         this._applyRenderModeOverride(built.group, data);
         return built;
       }
@@ -1530,6 +1542,21 @@ export class GodsEyeScene3D {
           if (animParts.hornMat && (sp.hornGlow || 0) > 0) {
             animParts.hornMat.emissiveIntensity = sp.hornGlow * (0.85 + 0.25 * Math.sin(t * 3.8));
           }
+        }
+        if (animParts.nature) {
+          if (animParts.waterTex) {
+            animParts.waterTex.offset.y -= dt * 0.45 * (animParts.waterSpeed ?? 1.0);
+          }
+          if (animParts.branches?.length) {
+            animParts.branches.forEach((br, idx) => {
+              br.rotation.z = Math.sin(t * 1.4 + idx * 0.9) * 0.035;
+            });
+          }
+        }
+        if (animParts.classroom && animParts.sunShafts?.length) {
+          animParts.sunShafts.forEach((sh, idx) => {
+            sh.material.opacity = 0.1 + Math.sin(t * 0.8 + idx) * 0.025;
+          });
         }
         if (animParts.aura) {
           const pulse = 0.18 + (busyBoost > 1 ? 0.38 * (0.5 + 0.5 * Math.sin(t * 6)) : 0.08 * (0.5 + 0.5 * Math.sin(t * 2)));

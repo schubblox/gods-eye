@@ -2,7 +2,7 @@
 
 **Live UI & 3D spatial studio + MCP server** that lets **Claude Code**, **Antigravity**, and **Codex** visually inspect your interface and 3D models, represent each agent as a distinct animated 3D construct, and perform live bidirectional edits.
 
-> Watch the launch promo video: [`assets/gods-eye-promo.mp4`](assets/gods-eye-promo.mp4) (1080p, 28s) — and if you like it, **star the repo on GitHub!**
+> Watch the animated step-by-step promo video: [`assets/gods-eye-promo.mp4`](assets/gods-eye-promo.mp4) (720p, 36s, 4.1 MB) — featuring 3 live MCP-driven builds (**Sparkle Smash Truck**, **Golden-Hour Classroom**, and **Alpine River Gorge**). If you like it, **star the repo on GitHub!**
 
 ---
 
@@ -126,7 +126,7 @@ GODS_EYE_AGENT = "codex"
 - **Procedural PBR Material Library**: One-click presets (`clay`, `titanium`, `anodized`, `chrome`, `carpaint`, `glass`, `ceramic`, `rubber`, `carbon`, `neon`) plus **Snap to Ground**.
 - **Diagnostic Shading Modes**: Switch instantaneously between `Lit` PBR, `Clay` sculpt, `Wire` topology, `Normals`, and `Bounds` boxes so AI agents can inspect geometry cleanly.
 - **Forma-Inspired Solar & Site Analysis**: Real `Time of Day` (05:00–20:00) solar path study with golden-hour color shift and optional solar arc overlay, `Studio` / `Urban Massing` / `Compass` site contexts, live `Triangles` / `AI Budget` / `Footprint m²` / `Sun Elev` metrics, and `Variant A/B/C` proposal snapshots.
-- **Built-in Vehicle Blueprint**: Includes the procedural `sparkleSmash` unicorn Monster Jam truck model with its own dedicated live customizer.
+- **Built-in 4-Stage Procedural Models**: Includes `sparkleSmash` (Monster Jam unicorn truck), `classroom` (Golden-Hour Classroom diorama), and `nature` (Alpine River Gorge terrain diorama) — each supports live `buildStage` progression (`1` wireframe shell → `2` blockout/clay → `3` sculpted detail → `4` full materials & lighting) for step-by-step AI modeling demos.
 
 ## Permanent 3D Model Inspector Subagent (`3d-model-inspector`)
 

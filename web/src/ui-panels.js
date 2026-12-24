@@ -5,7 +5,7 @@
 import { SPARKLE_SMASH_DEFAULTS, SPARKLE_SMASH_PRESETS } from './models/sparkle-smash.js';
 
 const GEOMETRY_OPTIONS = [
-  'sparkleSmash', 'capsule', 'arch', 'latheVase', 'massingBlock', 'plane',
+  'sparkleSmash', 'classroom', 'nature', 'capsule', 'arch', 'latheVase', 'massingBlock', 'plane',
   'sentinel', 'gyro', 'monolith', 'beacon', 'pedestal',
   'torusKnot', 'octahedron', 'icosahedron', 'dodecahedron',
   'sphere', 'box', 'cylinder', 'torus', 'cone',
